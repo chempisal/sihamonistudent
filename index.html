@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>កម្មវិធីគ្រប់គ្រងសិស្ស - Student Management App Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Kantumruy Pro', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <div id="loginScreen" class="fixed inset-0 bg-slate-900 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+            <div class="text-center space-y-2">
+                <i class="fa-solid fa-graduation-cap text-5xl text-blue-600"></i>
+                <h2 class="text-xl font-bold text-gray-800">ប្រព័ន្ធគ្រប់គ្រងសិស្ស v2.0</h2>
+                <p class="text-sm text-gray-500">សូមចូលប្រើប្រាស់កម្មវិធី</p>
+            </div>
+            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4 text-sm">
+                <div>
+                    <label class="block font-medium text-gray-700 mb-1">ឈ្មោះអ្នកប្រើប្រាស់ (Username)</label>
+                    <input type="text" id="username" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500" placeholder="admin">
+                </div>
+                <div>
+                    <label class="block font-medium text-gray-700 mb-1">លេខកូដសម្ងាត់ (Password)</label>
+                    <input type="password" id="password" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500" placeholder="••••••••">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white py-2.5 rounded-xl font-medium shadow-md hover:bg-blue-700 active:scale-95 transition">ចូលប្រព័ន្ធ</button>
+            </form>
+        </div>
+    </div>
+
+    <header class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-4 py-3 shadow-md flex justify-between items-center shrink-0">
+        <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-graduation-cap text-2xl text-yellow-300"></i>
+            <h1 class="text-base font-bold tracking-wide hidden sm:block">ប្រព័ន្ធគ្រប់គ្រងសិស្ស v2.0</h1>
+            <span id="syncStatus" class="text-xs bg-blue-500/50 px-2 py-0.5 rounded-full text-blue-100 flex items-center gap-1">
+                <i class="fa-solid fa-cloud"></i> Google Sheets
+            </span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="openModal('addStudentModal')" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm flex items-center gap-1 shadow">
+                <i class="fa-solid fa-user-plus"></i> បន្ថែមសិស្ស
+            </button>
+            <button onclick="handleLogout()" class="bg-red-500 hover:bg-red-600 active:scale-95 transition text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm flex items-center gap-1 shadow" title="ចាកចេញ">
+                <i class="fa-solid fa-right-from-bracket"></i> ចាកចេញ
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-4 pb-24 space-y-4">
+        
+        <div class="grid grid-cols-3 gap-2">
+            <div class="bg-white p-3 rounded-xl shadow-sm text-center">
+                <span class="text-xs text-gray-500 block">សិស្សសរុប</span>
+                <span id="quickTotal" class="text-xl font-bold text-blue-600">0</span>
+            </div>
+            <div class="bg-white p-3 rounded-xl shadow-sm text-center">
+                <span class="text-xs text-gray-500 block">ប្រុស</span>
+                <span id="quickMale" class="text-xl font-bold text-indigo-600">0</span>
+            </div>
+            <div class="bg-white p-3 rounded-xl shadow-sm text-center">
+                <span class="text-xs text-gray-500 block">ស្រី</span>
+                <span id="quickFemale" class="text-xl font-bold text-pink-600">0</span>
+            </div>
+        </div>
+
+        <div id="tab-list" class="tab-content block space-y-4">
+            <div class="bg-white p-3 rounded-2xl shadow-sm space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="relative col-span-2">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-400"></i>
+                        <input type="text" id="searchName" oninput="filterStudents()" placeholder="ស្វែងរកតាមឈ្មោះ ឬអត្ថលេខ..." class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div class="flex gap-1 col-span-2 justify-between">
+                        <button onclick="printData()" class="bg-gray-100 hover:bg-gray-200 p-2 rounded-xl text-gray-700 flex-1 flex justify-center items-center text-xs gap-1">
+                            <i class="fa-solid fa-print text-blue-600"></i> បោះពុម្ព
+                        </button>
+                        <button onclick="clearAllStudents()" class="bg-red-50 hover:bg-red-100 p-2 rounded-xl text-red-600 flex-1 flex justify-center items-center text-xs gap-1">
+                            <i class="fa-solid fa-trash-can"></i> លុបទាំងអស់
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
+                    <label class="bg-blue-50 hover:bg-blue-100 text-blue-700 p-2 rounded-xl text-center text-xs font-semibold cursor-pointer flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-file-import"></i> Import Excel
+                        <input type="file" id="importExcel" accept=".xlsx, .xls" onchange="importFromExcel(event)" class="hidden">
+                    </label>
+                    <button onclick="exportToExcel()" class="bg-green-50 hover:bg-green-100 text-green-700 p-2 rounded-xl text-center text-xs font-semibold flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-file-excel"></i> Export Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white p-2 rounded-2xl shadow-sm">
+                <span class="text-xs font-semibold text-gray-500 block px-2 mb-1">ជ្រើសរើសថ្នាក់សិក្សា៖</span>
+                <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar px-1" id="classTabsContainer">
+                    </div>
+            </div>
+
+            <div id="printArea" class="space-y-3">
+                <h2 class="hidden print:block text-center font-bold text-xl mb-4 text-gray-800">បញ្ជីឈ្មោះសិស្សសរុប</h2>
+                <div id="studentContainer" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <div id="tab-stats" class="tab-content hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm">
+                <h3 class="font-bold text-gray-800 border-b pb-2 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-indigo-600"></i> ចំនួនអាយុតាមឆ្នាំ
+                </h3>
+                <div id="ageStatsContainer" class="space-y-2"></div>
+            </div>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg flex justify-around py-2 z-40 shrink-0">
+        <button onclick="switchTab('list')" id="nav-list" class="flex flex-col items-center text-blue-600 transition">
+            <i class="fa-solid fa-address-book text-xl"></i>
+            <span class="text-xs mt-1 font-medium">បញ្ជីសិស្ស</span>
+        </button>
+        <button onclick="switchTab('stats')" id="nav-stats" class="flex flex-col items-center text-gray-400 transition">
+            <i class="fa-solid fa-chart-simple text-xl"></i>
+            <span class="text-xs mt-1 font-medium">ស្ថិតិសិស្ស</span>
+        </button>
+    </nav>
+
+    <div id="addStudentModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-2xl max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-2xl">
+                <h3 id="modalTitle" class="font-bold text-gray-800 text-base">បញ្ចូលព័ត៌មានសិស្សថ្មី</h3>
+                <button onclick="closeModal('addStudentModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="studentForm" onsubmit="saveStudent(event)" class="p-4 overflow-y-auto space-y-4 text-sm flex-1 no-scrollbar">
+                <input type="hidden" id="studentIdx">
+                <div>
+                    <label class="block font-medium text-gray-700 mb-1">អត្ថលេខសិស្ស *</label>
+                    <input type="text" id="stuId" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-1">ឈ្មោះសិស្ស *</label>
+                        <input type="text" id="stuName" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-1">ភេទ *</label>
+                        <select id="stuGender" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500">
+                            <option value="ប្រុស">ប្រុស</option>
+                            <option value="ស្រី">ស្រី</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-1">ថ្ងៃខែឆ្នាំកំណើត *</label>
+                        <input type="date" id="stuDob" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-1">ថ្នាក់ទី *</label>
+                        <select id="stuClass" required class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500">
+                            </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-medium text-gray-700 mb-1">អាសយដ្ឋានសិស្ស</label>
+                    <input type="text" id="stuAddress" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="border-t pt-3 mt-2">
+                    <span class="font-bold text-blue-600 block mb-2"><i class="fa-solid fa-users"></i> ព័ត៌មានឪពុកម្តាយ</span>
+                    <div class="grid grid-cols-2 gap-3 mb-2">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">ឈ្មោះឪពុក</label>
+                            <input type="text" id="fatherName" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">មុខរបរឪពុក</label>
+                            <input type="text" id="fatherJob" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">លេខទូរស័ព្ទឪពុក</label>
+                        <input type="tel" id="fatherPhone" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-2">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">ឈ្មោះម្តាយ</label>
+                            <input type="text" id="motherName" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">មុខរបរម្តាយ</label>
+                            <input type="text" id="motherJob" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">លេខទូរស័ព្ទម្តាយ</label>
+                        <input type="tel" id="motherPhone" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">អាសយដ្ឋានឪពុកម្តាយ</label>
+                        <input type="text" id="parentsAddress" class="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeModal('addStudentModal')" class="w-1/3 bg-gray-200 text-gray-700 py-2.5 rounded-xl font-medium">បោះបង់</button>
+                    <button type="submit" class="w-2/3 bg-blue-600 text-white py-2.5 rounded-xl font-medium shadow-md hover:bg-blue-700">រក្សាទុក</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // កំណត់សម្គាល់៖ ប្តូរ API_URL ជាមួយ Web App URL របស់ Google Apps Script
+        // ==========================================
+        const API_URL = "https://script.google.com/macros/s/AKfycbzw7Iz2jncG8gTs7tB1PgvVM0Ipd8uinH50VqsewVo5Q89gcey8XL2NuoEqV6fiPoCL/exec"; 
+
+        // បញ្ជីថ្នាក់រៀនទាំងអស់តាមតម្រូវការ
+        const availableClasses = [
+            "7A", "7B", "7C", "8A", "8B", "8C", "9A", "9B", 
+            "10A", "10B", "10C", "11A", "11B", "11C", "12A", "12B"
+        ];
+        
+        let selectedClassFilter = ""; // ទទេមានន័យថា "ទាំងអស់"
+        let students = JSON.parse(localStorage.getItem('students')) || [];
+
+        // ពិនិត្យស្ថានភាព Login ពេលបើកកម្មវិធីដំបូង
+        window.addEventListener('DOMContentLoaded', () => {
+            if (localStorage.getItem('isLoggedIn') === 'true') {
+                document.getElementById('loginScreen').classList.add('hidden');
+            }
+            initClassTabs();
+            initClassSelectOptions();
+            fetchDataFromGoogleSheets(); // ទាញទិន្នន័យពី Cloud មកបង្ហាញ
+        });
+
+        // ប្រព័ន្ធ Login / Logout
+        function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            
+            // កំណត់ Username និង Password ទូទៅ (អាចកែប្រែបាននៅទីនេះ)
+            if (user === 'admin' && pass === '123456') {
+                localStorage.setItem('isLoggedIn', 'true');
+                document.getElementById('loginScreen').classList.add('hidden');
+            } else {
+                alert('ឈ្មោះអ្នកប្រើប្រាស់ ឬលេខកូដសម្ងាត់មិនត្រឹមត្រូវឡើយ!');
+            }
+        }
+
+        function handleLogout() {
+            if(confirm('តើអ្នកពិតជាចង់ចាកចេញពីប្រព័ន្ធមែនទេ?')) {
+                localStorage.removeItem('isLoggedIn');
+                document.getElementById('loginScreen').classList.remove('hidden');
+                document.getElementById('loginForm').reset();
+            }
+        }
+
+        // បង្កើតប៊ូតុងថ្នាក់រៀន (Tabs Filter)
+        function initClassTabs() {
+            const container = document.getElementById('classTabsContainer');
+            container.innerHTML = '';
+            
+            // ប៊ូតុង "ទាំងអស់"
+            const allBtn = document.createElement('button');
+            allBtn.id = "btn-class-all";
+            allBtn.onclick = () => selectClassTab("");
+            allBtn.className = "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-blue-600 text-white shadow-sm shrink-0 transition";
+            allBtn.innerText = "ទាំងអស់";
+            container.appendChild(allBtn);
+
+            // ប៊ូតុងថ្នាក់នីមួយៗ
+            availableClasses.forEach(cls => {
+                const btn = document.createElement('button');
+                btn.id = `btn-class-${cls}`;
+                btn.onclick = () => selectClassTab(cls);
+                btn.className = "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-600 shrink-0 transition hover:bg-gray-200";
+                btn.innerText = `ថ្នាក់ទី ${cls}`;
+                container.appendChild(btn);
+            });
+        }
+
+        // បំពេញជម្រើសថ្នាក់នៅក្នុង Form បញ្ចូលទិន្នន័យ
+        function initClassSelectOptions() {
+            const select = document.getElementById('stuClass');
+            select.innerHTML = '';
+            availableClasses.forEach(cls => {
+                const opt = document.createElement('option');
+                opt.value = cls;
+                opt.innerText = `ថ្នាក់ទី ${cls}`;
+                select.appendChild(opt);
+            });
+        }
+
+        function selectClassTab(cls) {
+            selectedClassFilter = cls;
+            // ផ្លាស់ប្តូរ Style ប៊ូតុងដែលបានជ្រើសរើស
+            document.getElementById('btn-class-all').className = cls === "" ? "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-blue-600 text-white shadow-sm shrink-0" : "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-600 shrink-0";
+            
+            availableClasses.forEach(c => {
+                const btn = document.getElementById(`btn-class-${c}`);
+                if(btn) {
+                    btn.className = c === cls ? "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-blue-600 text-white shadow-sm shrink-0" : "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-600 shrink-0";
+                }
+            });
+            filterStudents();
+        }
+
+        // រក្សាទុកទិន្នន័យក្នុង LocalStorage និងគណនាស្ថិតិ
+        function saveToLocalStorage() {
+            localStorage.setItem('students', JSON.stringify(students));
+            renderStudents();
+            calculateStats();
+            syncDataToGoogleSheets(); // សមគាលជាមួយ Google Sheets រាល់ពេលមានការប្រែប្រួល
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            document.getElementById('nav-list').className = tab === 'list' ? 'flex flex-col items-center text-blue-600' : 'flex flex-col items-center text-gray-400';
+            document.getElementById('nav-stats').className = tab === 'stats' ? 'flex flex-col items-center text-blue-600' : 'flex flex-col items-center text-gray-400';
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById('studentForm').reset();
+            document.getElementById('studentIdx').value = '';
+            document.getElementById('modalTitle').innerText = 'បញ្ចូលព័ត៌មានសិស្សថ្មី';
+        }
+
+        document.getElementById('addStudentModal').addEventListener('click', function(e) {
+            if(e.target === this) closeModal('addStudentModal');
+        });
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // បង្ហាញបញ្ជីឈ្មោះសិស្ស
+        function renderStudents(data = students) {
+            const container = document.getElementById('studentContainer');
+            container.innerHTML = '';
+
+            if(data.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-gray-400 text-sm">មិនមានទិន្នន័យសិស្សឡើយ</div>`;
+                return;
+            }
+
+            data.forEach((stu, index) => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-2xl shadow-sm border border-gray-100 relative space-y-2 break-words";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-md font-mono">${stu.id}</span>
+                            <h3 class="text-base font-bold text-gray-800 mt-1">${stu.name} (${stu.gender})</h3>
+                            <p class="text-xs text-gray-500"><i class="fa-solid fa-graduation-cap"></i> ថ្នាក់ទី ${stu.class} | កំណើត: ${stu.dob}</p>
+                        </div>
+                        <div class="flex gap-2 no-print">
+                            <button onclick="editStudent(${index})" class="text-blue-500 bg-blue-50 p-2 rounded-xl text-xs hover:bg-blue-100"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="deleteStudent(${index})" class="text-red-500 bg-red-50 p-2 rounded-xl text-xs hover:bg-red-100"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <div class="text-xs text-gray-600 grid grid-cols-1 gap-1 pt-2 border-t border-gray-50">
+                        <p><strong><i class="fa-solid fa-location-dot"></i> អាសយដ្ឋាន:</strong> ${stu.address || 'មិនមាន'}</p>
+                        <div class="bg-gray-50 p-2 rounded-xl mt-1 space-y-1">
+                            <p class="font-semibold text-gray-700 text-[11px] uppercase tracking-wider text-indigo-600">ព័ត៌មានអាណាព្យាបាល</p>
+                            <p><strong>ឪពុក:</strong> ${stu.fatherName || '-'} (${stu.fatherJob || '-'}) | លេខ: ${stu.fatherPhone || '-'}</p>
+                            <p><strong>ម្តាយ:</strong> ${stu.motherName || '-'} (${stu.motherJob || '-'}) | លេខ: ${stu.motherPhone || '-'}</p>
+                            <p class="text-[11px] text-gray-500"><strong>អាសយដ្ឋានមាតាបិតា:</strong> ${stu.parentsAddress || '-'}</p>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // ចម្រោះស្វែងរកតាមឈ្មោះ អត្ថលេខ និងថ្នាក់ (Search & Tabs Filter)
+        function filterStudents() {
+            const searchVal = document.getElementById('searchName').value.toLowerCase();
+
+            const filtered = students.filter(stu => {
+                const matchesSearch = stu.name.toLowerCase().includes(searchVal) || stu.id.toLowerCase().includes(searchVal);
+                const matchesClass = selectedClassFilter === "" || stu.class === selectedClassFilter;
+                return matchesSearch && matchesClass;
+            });
+
+            renderStudents(filtered);
+        }
+
+        // បន្ថែម ឬ កែប្រែព័ត៌មាន
+        function saveStudent(e) {
+            e.preventDefault();
+            const idx = document.getElementById('studentIdx').value;
+
+            const studentData = {
+                id: document.getElementById('stuId').value,
+                name: document.getElementById('stuName').value,
+                gender: document.getElementById('stuGender').value,
+                dob: document.getElementById('stuDob').value,
+                class: document.getElementById('stuClass').value,
+                address: document.getElementById('stuAddress').value,
+                fatherName: document.getElementById('fatherName').value,
+                fatherJob: document.getElementById('fatherJob').value,
+                fatherPhone: document.getElementById('fatherPhone').value,
+                motherName: document.getElementById('motherName').value,
+                motherJob: document.getElementById('motherJob').value,
+                motherPhone: document.getElementById('motherPhone').value,
+                parentsAddress: document.getElementById('parentsAddress').value,
+            };
+
+            if(idx === '') {
+                students.push(studentData);
+            } else {
+                students[idx] = studentData;
+            }
+
+            saveToLocalStorage();
+            closeModal('addStudentModal');
+        }
+
+        function editStudent(index) {
+            const stu = students[index];
+            document.getElementById('studentIdx').value = index;
+            document.getElementById('stuId').value = stu.id;
+            document.getElementById('stuName').value = stu.name;
+            document.getElementById('stuGender').value = stu.gender;
+            document.getElementById('stuDob').value = stu.dob;
+            document.getElementById('stuClass').value = stu.class;
+            document.getElementById('stuAddress').value = stu.address;
+            document.getElementById('fatherName').value = stu.fatherName;
+            document.getElementById('fatherJob').value = stu.fatherJob;
+            document.getElementById('fatherPhone').value = stu.fatherPhone;
+            document.getElementById('motherName').value = stu.motherName;
+            document.getElementById('motherJob').value = stu.motherJob;
+            document.getElementById('motherPhone').value = stu.motherPhone;
+            document.getElementById('parentsAddress').value = stu.parentsAddress;
+
+            document.getElementById('modalTitle').innerText = 'កែប្រែព័ត៌មានសិស្ស';
+            document.getElementById('addStudentModal').classList.remove('hidden');
+        }
+
+        function deleteStudent(index) {
+            if(confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យសិស្សនេះមែនទេ?')) {
+                students.splice(index, 1);
+                saveToLocalStorage();
+            }
+        }
+
+        // ប៊ូតុងលុបទិន្នន័យសិស្សទាំងអស់ចេញពីប្រព័ន្ធ
+        function clearAllStudents() {
+            if(confirm('ព្រមាន៖ តើអ្នកពិតជាចង់លុបទិន្នន័យសិស្សទាំងអស់ចេញពីប្រព័ន្ធមែនទេ? សកម្មភាពនេះមិនអាចត្រឡប់ក្រោយបានឡើយ!')) {
+                students = [];
+                saveToLocalStorage();
+                alert('បានលុបទិន្នន័យទាំងអស់ជោគជ័យ!');
+            }
+        }
+
+        // គណនាស្ថិតិ និងចំនួនសិស្សសរុប
+        function calculateStats() {
+            let maleCount = 0;
+            let femaleCount = 0;
+            let ageGroups = {};
+            const currentYear = new Date().getFullYear();
+
+            students.forEach(stu => {
+                if(stu.gender === 'ប្រុស') maleCount++;
+                if(stu.gender === 'ស្រី') femaleCount++;
+
+                if(stu.dob) {
+                    const birthYear = new Date(stu.dob).getFullYear();
+                    const age = currentYear - birthYear;
+                    if(!isNaN(age)) {
+                        ageGroups[age] = (ageGroups[age] || 0) + 1;
+                    }
+                }
+            });
+
+            // បំពេញលេខផ្ទាំងស្ថិតិរហ័ស
+            document.getElementById('quickTotal').innerText = students.length;
+            document.getElementById('quickMale').innerText = maleCount;
+            document.getElementById('quickFemale').innerText = femaleCount;
+
+            const ageContainer = document.getElementById('ageStatsContainer');
+            ageContainer.innerHTML = '';
+
+            Object.keys(ageGroups).sort().forEach(age => {
+                const count = ageGroups[age];
+                const percentage = students.length > 0 ? (count / students.length) * 100 : 0;
+                
+                const item = document.createElement('div');
+                item.className = "space-y-1";
+                item.innerHTML = `
+                    <div class="flex justify-between text-xs font-medium text-gray-600">
+                        <span>អាយុ ${age} ឆ្នាំ</span>
+                        <span>${count} នាក់ (${percentage.toFixed(0)}%)</span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-2">
+                        <div class="bg-indigo-600 h-2 rounded-full" style="width: ${percentage}%"></div>
+                    </div>
+                `;
+                ageContainer.appendChild(item);
+            });
+        }
+
+        function printData() {
+            window.print();
+        }
+
+        function exportToExcel() {
+            if(students.length === 0) {
+                alert('មិនមានទិន្នន័យសម្រាប់ Export ឡើយ');
+                return;
+            }
+            const worksheet = XLSX.utils.json_to_sheet(students);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+            XLSX.writeFile(workbook, "បញ្ជីឈ្មោះសិស្សសាលា.xlsx");
+        }
+
+        function importFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+                if(jsonData.length > 0) {
+                    students = [...students, ...jsonData];
+                    saveToLocalStorage();
+                    alert('នាំចូលទិន្នន័យពី Excel បានជោគជ័យ!');
+                } else {
+                    alert('ឯកសារ Excel គ្មានទិន្នន័យឡើយ');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // ==========================================
+        // មុខងារតភ្ជាប់ជាមួយ GOOGLE SHEETS API
+        // ==========================================
+        
+        // ទាញទិន្នន័យពី Google Sheets ពេលបើកកម្មវិធី
+        async function fetchDataFromGoogleSheets() {
+            if (API_URL === "YOUR_GOOGLE_SHEET_WEB_APP_URL_HERE" || !API_URL) return;
+            
+            const statusEl = document.getElementById('syncStatus');
+            statusEl.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> កំពុងទាញទិន្នន័យ...`;
+            
+            try {
+                const response = await fetch(API_URL);
+                if (response.ok) {
+                    const cloudData = await response.json();
+                    if (Array.isArray(cloudData) && cloudData.length > 0) {
+                        students = cloudData;
+                        localStorage.setItem('students', JSON.stringify(students));
+                    }
+                    statusEl.innerHTML = `<i class="fa-solid fa-cloud-check text-green-300"></i> សមកាលកម្មរួចរាល់`;
+                }
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                statusEl.innerHTML = `<i class="fa-solid fa-circle-exclamation text-yellow-300"></i> Local Mode`;
+            }
+            renderStudents();
+            calculateStats();
+        }
+
+        // ផ្ញើទិន្នន័យទៅរក្សាទុកនៅលើ Google Sheets
+        async function syncDataToGoogleSheets() {
+            if (API_URL === "YOUR_GOOGLE_SHEET_WEB_APP_URL_HERE" || !API_URL) return;
+
+            const statusEl = document.getElementById('syncStatus');
+            statusEl.innerHTML = `<i class="fa-solid fa-cloud-arrow-up animate-pulse"></i> កំពុងរក្សាទុក...`;
+
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // បើក no-cors ដើម្បីការពារបញ្ហា CORS Policy លើយន្តការ Web App
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(students)
+                });
+                statusEl.innerHTML = `<i class="fa-solid fa-cloud-check text-green-300"></i> បានរក្សាទុកលើ Cloud`;
+            } catch (error) {
+                console.error("Error syncing data:", error);
+                statusEl.innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-300"></i> រក្សាទុកបរាជ័យ`;
+            }
+        }
+    </script>
+</body>
+</html>
